@@ -1,0 +1,6 @@
+{
+  "name": "TOEIC Master - Submarine Zenlish",
+  "description": "Ứng dụng học TOEIC chuyên nghiệp theo giáo trình Submarine với lý thuyết chuẩn, bài tập Part 5-6-7 chi tiết và nhắc nhở luyện tập hàng ngày.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
