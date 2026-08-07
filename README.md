@@ -1,20 +1,27 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Zenlish - TOEIC Master
 
-# Run and deploy your AI Studio app
-
-This contains everything you need to run your app locally.
-
-View your app in AI Studio: https://ai.studio/apps/ff2a47e9-fc54-4fea-9c2b-6bca929b2a79
+Welcome to **Zenlish**, an interactive TOEIC learning and mastery application powered by AI.
 
 ## Run Locally
 
-**Prerequisites:**  Node.js
-
+**Prerequisites:** Node.js (or Bun/Yarn)
 
 1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+   ```bash
+   npm install
+   ```
+2. Create a `.env.local` file based on `.env.example` and set your `GEMINI_API_KEY`:
+   ```bash
+   GEMINI_API_KEY=your_gemini_api_key_here
+   ```
+3. Run the application:
+   ```bash
+   npm run dev
+   ```
+
+## Technologies Used
+- React
+- Vite
+- Tailwind CSS
+- Google Gemini API
+- Framer Motion & Lucide Icons
