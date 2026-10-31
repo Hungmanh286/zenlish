@@ -1,27 +1,38 @@
-# Zenlish - TOEIC Master
+# Zenlish — TOEIC Master
 
-Welcome to **Zenlish**, an interactive TOEIC learning and mastery application powered by AI.
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white)
 
-## Run Locally
+An interactive TOEIC study app that follows the *Submarine* curriculum: grammar theory, Part 5–6–7 practice, flashcards, full mock tests, and daily study reminders.
 
-**Prerequisites:** Node.js (or Bun/Yarn)
+## Features
 
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
-2. Create a `.env.local` file based on `.env.example` and set your `GEMINI_API_KEY`:
-   ```bash
-   GEMINI_API_KEY=your_gemini_api_key_here
-   ```
-3. Run the application:
-   ```bash
-   npm run dev
-   ```
+- **Theory:** structured lessons for each grammar topic in the course
+- **Practice:** TOEIC Reading Part 5 (incomplete sentences), Part 6 (text completion) and Part 7 (reading comprehension) with explanations
+- **Flashcards** for vocabulary review
+- **Mock tests** with scoring
+- **Motivation:** study streak, commitment pledge, daily reminder, and confetti on completion
 
-## Technologies Used
-- React
-- Vite
-- Tailwind CSS
-- Google Gemini API
-- Framer Motion & Lucide Icons
+## Tech stack
+
+React · TypeScript · Vite · Tailwind CSS · Motion (Framer Motion) · Lucide icons · canvas-confetti
+
+## Project structure
+
+```
+src/
+  components/   TheoryView, PracticeView, FlashcardsView, MockTestView, Sidebar, modals…
+  data/         toeicCourseData.ts (course content), overviewData.ts
+  types.ts      Shared types
+```
+
+## Run locally
+
+```bash
+bun install        # or: npm install
+bun run dev        # http://localhost:3000
+```
+
+Type-check with `bun run lint`; build with `bun run build`.
