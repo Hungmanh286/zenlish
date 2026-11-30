@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { SUBMARINE_LESSONS } from './data/toeicCourseData';
+import { fetchLessons } from './api';
 import { Lesson, UserTarget, DailyReminderConfig, UserProgress } from './types';
 import { Header } from './components/Header';
 import { Sidebar } from './components/Sidebar';
@@ -86,8 +86,31 @@ export default function App() {
     localStorage.setItem('toeic_user_progress', JSON.stringify(userProgress));
   }, [userProgress]);
 
+  // Bài học lấy từ backend. null = đang tải.
+  const [lessons, setLessons] = useState<Lesson[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchLessons()
+      .then(setLessons)
+      .catch((err: Error) => setLoadError(err.message));
+  }, []);
+
+  // Chưa có dữ liệu thì dừng ở đây; phần giao diện bên dưới luôn có ít nhất một bài học.
+  if (loadError || !lessons || lessons.length === 0) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-slate-50 p-6 text-center text-sm text-slate-600">
+        {loadError
+          ? `Không tải được bài học (${loadError}). Hãy kiểm tra backend đã chạy chưa: bun run server`
+          : !lessons
+            ? 'Đang tải bài học…'
+            : 'Chưa có bài học nào. Hãy nạp dữ liệu: bun run seed'}
+      </div>
+    );
+  }
+
   // Current Lesson
-  const currentLesson: Lesson = SUBMARINE_LESSONS.find((l) => l.id === selectedLessonId) || SUBMARINE_LESSONS[0];
+  const currentLesson: Lesson = lessons.find((l) => l.id === selectedLessonId) || lessons[0];
 
   // Answer question handler
   const handleAnswerQuestion = (questionId: number, optionId: string, isCorrect: boolean) => {
@@ -163,6 +186,7 @@ export default function App() {
       <div className="flex-1 flex overflow-hidden">
         {/* Left Sidebar */}
         <Sidebar
+          lessons={lessons}
           selectedLessonId={selectedLessonId}
           onSelectLesson={(id) => {
             setSelectedLessonId(id);
@@ -246,6 +270,7 @@ export default function App() {
 
                 {activeTab === 'mocktest' && (
                   <MockTestView
+                    lessons={lessons}
                     onFinishTest={(score, total) => {
                       setUserProgress((prev) => ({
                         ...prev,
@@ -268,6 +293,7 @@ export default function App() {
           {activeMainMode === 'mocktest' && (
             <div className="flex-1 p-6 sm:p-8 overflow-y-auto">
               <MockTestView
+                lessons={lessons}
                 onFinishTest={(score, total) => {
                   setUserProgress((prev) => ({
                     ...prev,

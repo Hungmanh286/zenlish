@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { SUBMARINE_LESSONS } from '../data/toeicCourseData';
 import { Layers, RotateCcw, ArrowRight, ArrowLeft, Check, Sparkles, Volume2 } from 'lucide-react';
 
 export const FlashcardsView: React.FC = () => {

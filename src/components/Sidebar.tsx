@@ -1,9 +1,9 @@
 import React from 'react';
-import { SUBMARINE_LESSONS } from '../data/toeicCourseData';
 import { Lesson, UserTarget } from '../types';
 import { CheckCircle2, BookOpen, Layers, Award, Sparkles, PieChart } from 'lucide-react';
 
 interface SidebarProps {
+  lessons: Lesson[];
   selectedLessonId: number;
   onSelectLesson: (id: number) => void;
   completedLessons: number[];
@@ -16,6 +16,7 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
+  lessons,
   selectedLessonId,
   onSelectLesson,
   completedLessons,
@@ -26,7 +27,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeMainMode,
   setActiveMainMode,
 }) => {
-  const totalLessons = SUBMARINE_LESSONS.length;
+  const totalLessons = lessons.length;
   const completedCount = completedLessons.length;
   const completionPercent = Math.round((completedCount / totalLessons) * 100);
 
@@ -87,7 +88,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Lesson List */}
       <div className="flex-1 overflow-y-auto px-1 space-y-1 pr-1">
-        {SUBMARINE_LESSONS.map((lesson: Lesson) => {
+        {lessons.map((lesson: Lesson) => {
           const isSelected = selectedLessonId === lesson.id && activeMainMode === 'course';
           const isCompleted = completedLessons.includes(lesson.id);
 

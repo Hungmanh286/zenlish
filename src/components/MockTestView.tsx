@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { SUBMARINE_LESSONS } from '../data/toeicCourseData';
-import { Question } from '../types';
+import { Lesson, Question } from '../types';
 import { Clock, Play, CheckCircle, Award, AlertTriangle, ArrowRight, RotateCcw, Check, X } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
 interface MockTestViewProps {
+  lessons: Lesson[];
   onFinishTest: (score: number, total: number) => void;
 }
 
-export const MockTestView: React.FC<MockTestViewProps> = ({ onFinishTest }) => {
+export const MockTestView: React.FC<MockTestViewProps> = ({ lessons, onFinishTest }) => {
   const [testMode, setTestMode] = useState<'selection' | 'testing' | 'result'>('selection');
   const [selectedMinutes, setSelectedMinutes] = useState<number>(15);
   const [testQuestions, setTestQuestions] = useState<Question[]>([]);
@@ -17,7 +17,7 @@ export const MockTestView: React.FC<MockTestViewProps> = ({ onFinishTest }) => {
   const [activeQIndex, setActiveQIndex] = useState<number>(0);
 
   // Filter all questions from the course for mock tests
-  const allQuestions: Question[] = SUBMARINE_LESSONS.flatMap((l) => l.questions);
+  const allQuestions: Question[] = lessons.flatMap((l) => l.questions);
 
   const startTest = (minutes: number) => {
     // Select 15 random or sequential questions for the timed test
