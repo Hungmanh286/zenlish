@@ -1,5 +1,7 @@
 # Zenlish — TOEIC Master
 
+[![CI](https://github.com/Hungmanh286/zenlish/actions/workflows/ci.yml/badge.svg)](https://github.com/Hungmanh286/zenlish/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
@@ -36,3 +38,7 @@ bun run dev        # http://localhost:3000
 ```
 
 Type-check with `bun run lint`; build with `bun run build`.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
