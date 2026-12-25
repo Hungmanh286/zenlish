@@ -72,3 +72,7 @@ Không có agent nào đang chạy. Phần GĐ3 do agent làm (dừng giữa ch�
 - Làm bài: phím A–D và ← →, hộp xác nhận khi còn câu trống, màn kết quả riêng, xem riêng câu chưa đúng, video chữa bài hiện sau khi nộp.
 - Bản nháp gắn với người đăng nhập (`claimDrafts` trong `practice/draft.ts`).
 - Đã sửa các mục "còn nhẹ" cũ: trang chủ có "Thử lại"; ôn từ vựng có "Học lượt nữa".
+
+## Docker (2026-12-25)
+- `docker compose up -d --build` → http://localhost:8090. Cách dùng: README; lý do thiết kế: `docs/decisions/0003-docker.md`.
+- Không chạy cùng lúc với `npm run server` trên cùng DB. Chưa có HTTPS.
