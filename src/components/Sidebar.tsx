@@ -1,178 +1,162 @@
-import React from 'react';
-import { SUBMARINE_LESSONS } from '../data/toeicCourseData';
-import { Lesson, UserTarget } from '../types';
-import { CheckCircle2, BookOpen, Layers, Award, Sparkles, PieChart } from 'lucide-react';
+/**
+ * Thanh bên trái: Trang chủ, Từ vựng, Tiến độ, rồi cây bài học của MỘT kỹ năng
+ * (bấm Listening / Reading để đổi):
+ *   lesson -> các bộ đề của lesson
+ *   Bài tập về nhà -> các bộ không thuộc lesson nào (`other_sets`)
+ *
+ * Lesson đang xem (hoặc chứa bộ đề đang làm) tự mở ra. Bộ đã làm có dấu tích.
+ */
+import React, { useState } from 'react';
+import { BarChart3, Check, ChevronDown, ChevronRight, Home, Layers } from 'lucide-react';
+import type { LessonWithSets, LessonsResponse, SetSummary, Skill } from '../lib/api';
+import { SKILL_COLOR, SKILL_LABEL, shortSetTitle, tidyTitle } from '../lib/labels';
+import type { Route } from '../lib/route';
+import { type DoneMap, sortSets } from '../lib/study';
+import { ErrorBox, Loading } from './ui';
 
-interface SidebarProps {
-  selectedLessonId: number;
-  onSelectLesson: (id: number) => void;
-  completedLessons: number[];
-  userTarget: UserTarget;
-  onOpenCommitmentModal: () => void;
-  onOpenOverviewModal: () => void;
-  onOpenFlashcards: () => void;
-  activeMainMode: 'course' | 'flashcards' | 'mocktest';
-  setActiveMainMode: (mode: 'course' | 'flashcards' | 'mocktest') => void;
+interface Props {
+  lessons: LessonsResponse | undefined;
+  loading: boolean;
+  error: string | undefined;
+  onRetry: () => void;
+  done: DoneMap;
+  route: Route;
+  navigate: (route: Route) => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({
-  selectedLessonId,
-  onSelectLesson,
-  completedLessons,
-  userTarget,
-  onOpenCommitmentModal,
-  onOpenOverviewModal,
-  onOpenFlashcards,
-  activeMainMode,
-  setActiveMainMode,
-}) => {
-  const totalLessons = SUBMARINE_LESSONS.length;
-  const completedCount = completedLessons.length;
-  const completionPercent = Math.round((completedCount / totalLessons) * 100);
+const HOMEWORK_KEY = '__homework__';
+
+export function Sidebar({ lessons, loading, error, onRetry, done, route, navigate }: Props) {
+  // Lesson nào người dùng tự bấm mở/đóng. Chưa bấm thì theo mặc định (xem isOpen).
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  // Kỹ năng người dùng tự chọn, kèm trang lúc chọn: sang trang khác thì lại đi theo trang đó.
+  const [picked, setPicked] = useState<{ skill: Skill; route: Route } | null>(null);
+
+  const currentSetId = route.page === 'set' ? route.id : null;
+  const currentLessonId = route.page === 'lesson' ? route.id : null;
+
+  const others = lessons?.other_sets ?? [];
+  const routeSkill =
+    lessons?.lessons.find((l) => l.id === currentLessonId || l.sets.some((s) => s.id === currentSetId))?.skill ??
+    others.find((s) => s.id === currentSetId)?.skill;
+  const skill: Skill = (picked && (picked.route === route || !routeSkill) ? picked.skill : routeSkill) ?? 'LC';
+
+  // Mặc định: mở lesson đang xem, hoặc nhóm chứa bộ đề đang làm.
+  const isOpen = (key: string, sets: SetSummary[]) =>
+    toggled[key] ?? (key === currentLessonId || sets.some((s) => s.id === currentSetId));
+  const toggle = (key: string, sets: SetSummary[]) =>
+    setToggled((prev) => ({ ...prev, [key]: !isOpen(key, sets) }));
+
+  const navItem = (label: string, Icon: typeof Home, target: Route, active: boolean) => (
+    <button
+      onClick={() => navigate(target)}
+      aria-current={active ? 'page' : undefined}
+      className={`w-full flex items-center gap-3 px-3 h-11 rounded-lg text-sm font-semibold transition-colors ${
+        active ? 'bg-brand-soft text-brand' : 'text-ink-2 hover:bg-paper hover:text-ink'
+      }`}
+    >
+      <Icon className="w-4 h-4" />
+      {label}
+    </button>
+  );
+
+  const setLinks = (sets: SetSummary[]) => (
+    <div className="ml-4 pl-3 border-l border-line pb-2">
+      {sortSets(sets).map((s) => {
+        const active = s.id === currentSetId;
+        return (
+          <button
+            key={s.id}
+            onClick={() => navigate({ page: 'set', id: s.id })}
+            aria-current={active ? 'page' : undefined}
+            className={`w-full flex items-center gap-2 text-left px-2 min-h-9 rounded-md text-sm ${
+              active ? 'bg-brand-soft text-brand font-semibold' : 'text-ink-2 hover:bg-paper hover:text-ink'
+            }`}
+          >
+            <span className="flex-1">{shortSetTitle(s.title)}</span>
+            {done.has(s.id) && <Check className="w-4 h-4 text-ok" aria-label="Đã làm" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const lessonItem = (lesson: LessonWithSets) => {
+    const open = isOpen(lesson.id, lesson.sets);
+    const active = lesson.id === currentLessonId;
+    return (
+      <div key={lesson.id}>
+        <div className={`flex items-start rounded-lg ${active ? 'bg-brand-soft text-brand' : 'text-ink hover:bg-paper'}`}>
+          <button
+            onClick={() => navigate({ page: 'lesson', id: lesson.id })}
+            aria-current={active ? 'page' : undefined}
+            className="flex-1 flex gap-2 text-left py-2.5 pl-3 text-sm font-medium leading-snug"
+          >
+            <span className={`w-5 shrink-0 font-bold tabular-nums ${SKILL_COLOR[lesson.skill].text}`}>{lesson.number}</span>
+            {tidyTitle(lesson.title)}
+          </button>
+          <button
+            onClick={() => toggle(lesson.id, lesson.sets)}
+            className="w-9 h-10 shrink-0 grid place-items-center text-ink-3 hover:text-ink"
+            aria-expanded={open}
+            aria-label={`${open ? 'Thu gọn' : 'Mở'} các bộ đề của lesson ${lesson.number}`}
+          >
+            {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+          </button>
+        </div>
+        {open && setLinks(lesson.sets)}
+      </div>
+    );
+  };
+
+  const homework = others.filter((s) => s.skill === skill);
+  const homeworkOpen = isOpen(HOMEWORK_KEY, homework);
 
   return (
-    <aside className="w-64 border-r border-slate-200 bg-white flex flex-col shrink-0 overflow-y-auto px-2 py-4 gap-3 text-sm">
-      {/* Quick Navigation Modes */}
-      <div className="px-2 space-y-1">
-        <button
-          onClick={() => setActiveMainMode('course')}
-          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-bold transition-all cursor-pointer ${
-            activeMainMode === 'course'
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <BookOpen className="w-4 h-4" />
-          <span>Lộ trình Submarine</span>
-        </button>
-
-        <button
-          onClick={onOpenFlashcards}
-          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-bold transition-all cursor-pointer ${
-            activeMainMode === 'flashcards'
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <Layers className="w-4 h-4 text-amber-500" />
-          <span>Thẻ từ vựng & Ngữ pháp</span>
-        </button>
-
-        <button
-          onClick={onOpenOverviewModal}
-          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-semibold text-slate-600 hover:bg-slate-100 transition-all cursor-pointer"
-        >
-          <PieChart className="w-4 h-4 text-indigo-500" />
-          <span>Cấu trúc Đề thi TOEIC</span>
-        </button>
+    <nav className="px-3 py-4 space-y-5">
+      <div className="space-y-1">
+        {navItem('Trang chủ', Home, { page: 'home' }, route.page === 'home')}
+        {navItem('Từ vựng', Layers, { page: 'vocab' }, ['vocab', 'vocabList', 'review'].includes(route.page))}
+        {navItem('Tiến độ', BarChart3, { page: 'progress' }, route.page === 'progress')}
       </div>
 
-      <hr className="border-slate-100 my-1" />
+      {loading && !lessons && <Loading />}
+      {error && <ErrorBox message={error} onRetry={onRetry} />}
 
-      {/* Curriculum Section Header */}
-      <div className="flex items-center justify-between px-3 text-xs font-semibold text-slate-400 uppercase tracking-wider">
-        <span>Lộ trình 16 Bài học</span>
-        <span className="text-[11px] font-bold text-indigo-600">{completedCount}/{totalLessons}</span>
-      </div>
-
-      {/* Course Overall Progress Bar */}
-      <div className="px-3">
-        <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-          <div
-            className="bg-indigo-600 h-full rounded-full transition-all duration-500"
-            style={{ width: `${completionPercent}%` }}
-          ></div>
-        </div>
-      </div>
-
-      {/* Lesson List */}
-      <div className="flex-1 overflow-y-auto px-1 space-y-1 pr-1">
-        {SUBMARINE_LESSONS.map((lesson: Lesson) => {
-          const isSelected = selectedLessonId === lesson.id && activeMainMode === 'course';
-          const isCompleted = completedLessons.includes(lesson.id);
-
-          return (
-            <button
-              key={lesson.id}
-              onClick={() => {
-                setActiveMainMode('course');
-                onSelectLesson(lesson.id);
-              }}
-              className={`w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-lg font-medium text-xs transition-all cursor-pointer ${
-                isSelected
-                  ? 'bg-indigo-50 text-indigo-900 border border-indigo-200 font-bold shadow-xs'
-                  : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
-              }`}
-            >
-              <span
-                className={`w-6 h-6 rounded-md flex items-center justify-center text-[11px] font-bold shrink-0 ${
-                  isCompleted
-                    ? 'bg-emerald-100 text-emerald-700'
-                    : isSelected
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-slate-100 text-slate-500'
+      {lessons && (
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-paper">
+            {(['LC', 'RC'] as const).map((s) => (
+              <button
+                key={s}
+                onClick={() => setPicked({ skill: s, route })}
+                aria-pressed={s === skill}
+                className={`h-9 rounded-md text-sm font-semibold ${
+                  s === skill ? `bg-surface shadow-sm ${SKILL_COLOR[s].text}` : 'text-ink-3 hover:text-ink'
                 }`}
               >
-                {isCompleted ? <CheckCircle2 className="w-3.5 h-3.5" /> : String(lesson.id).padStart(2, '0')}
-              </span>
-              <div className="truncate flex-1">
-                <div className="truncate font-semibold">{lesson.title.replace(/^Lesson \d+:\s*/, '')}</div>
-                <div className="text-[10px] text-slate-400 font-normal truncate">{lesson.grammarFocus}</div>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      <hr className="border-slate-100 my-1" />
-
-      {/* Skill Breakdown Indicator */}
-      <div className="px-3 space-y-2">
-        <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-          Phân loại kỹ năng
-        </div>
-        <div>
-          <div className="flex justify-between text-[11px] font-medium text-slate-600 mb-1">
-            <span>Listening LC (Part 1-4)</span>
-            <span className="font-bold text-blue-600">80/100 (405đ)</span>
+                {SKILL_LABEL[s]}
+              </button>
+            ))}
           </div>
-          <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
-            <div className="bg-blue-500 h-1.5 rounded-full" style={{ width: '80%' }}></div>
-          </div>
-        </div>
 
-        <div>
-          <div className="flex justify-between text-[11px] font-medium text-slate-600 mb-1">
-            <span>Reading RC (Part 5-7)</span>
-            <span className="font-bold text-indigo-600">72/100 (350đ)</span>
-          </div>
-          <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
-            <div className="bg-indigo-600 h-1.5 rounded-full" style={{ width: '72%' }}></div>
-          </div>
-        </div>
-      </div>
+          <div>{lessons.lessons.filter((l) => l.skill === skill).map(lessonItem)}</div>
 
-      {/* Target Commitment Widget at Sidebar Bottom */}
-      <div className="p-3 bg-indigo-900 rounded-xl text-white shadow-md mt-1 relative overflow-hidden">
-        <div className="flex items-center justify-between mb-1">
-          <span className="text-[10px] font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-1">
-            <Sparkles className="w-3 h-3 text-amber-300" /> Cam kết Submarine
-          </span>
-          <span className="bg-amber-400 text-indigo-950 font-extrabold text-[10px] px-1.5 py-0.5 rounded">
-            {userTarget.targetScore}+ ĐIỂM
-          </span>
+          {homework.length > 0 && (
+            <div>
+              <button
+                onClick={() => toggle(HOMEWORK_KEY, homework)}
+                aria-expanded={homeworkOpen}
+                className="w-full flex items-center px-3 h-10 rounded-lg text-sm font-medium hover:bg-paper"
+              >
+                <span className="flex-1 text-left">Bài tập về nhà</span>
+                {homeworkOpen ? <ChevronDown className="w-4 h-4 text-ink-3" /> : <ChevronRight className="w-4 h-4 text-ink-3" />}
+              </button>
+              {homeworkOpen && setLinks(homework)}
+            </div>
+          )}
         </div>
-        <p className="text-[11px] text-indigo-100 font-medium leading-tight mb-2">
-          "Đã ký cam kết đạt mục tiêu tối thiểu {userTarget.minimumScore} điểm TOEIC"
-        </p>
-        <button
-          onClick={onOpenCommitmentModal}
-          className="w-full py-1.5 bg-indigo-700 hover:bg-indigo-800 text-white rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer border border-indigo-500"
-        >
-          <Award className="w-3.5 h-3.5 text-amber-300" />
-          <span>Xem Bản Cam Kết</span>
-        </button>
-      </div>
-    </aside>
+      )}
+    </nav>
   );
-};
+}

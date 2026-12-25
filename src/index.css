@@ -1,1 +1,65 @@
 @import "tailwindcss";
+
+/*
+ * Bảng màu và font của cả web. Mỗi `--color-xxx` sinh ra các class Tailwind
+ * tương ứng (bg-xxx, text-xxx, border-xxx), nên muốn đổi màu chỉ sửa ở đây.
+ */
+@theme {
+  /* Nền và chữ */
+  --color-paper: #f5f7f6;      /* nền trang */
+  --color-surface: #ffffff;    /* nền thẻ */
+  --color-line: #dde4e2;       /* đường kẻ, viền */
+  --color-ink: #14262b;        /* chữ chính */
+  --color-ink-2: #465a60;      /* chữ phụ */
+  --color-ink-3: #64777c;      /* chú thích (vẫn đủ tương phản trên nền trắng) */
+
+  /* Màu nhấn: nút chính, mục đang chọn */
+  --color-brand: #0b6670;
+  --color-brand-deep: #083f47;
+  --color-brand-soft: #e2f0f0;
+
+  /* Màu nhận diện kỹ năng */
+  --color-lc: #2c5aa0;
+  --color-lc-soft: #e6edf8;
+  --color-rc: #a34a17;
+  --color-rc-soft: #faebe2;
+
+  /* Chỉ dùng cho đúng / sai / cần chú ý */
+  --color-ok: #1a7a43;
+  --color-ok-soft: #e5f4ea;
+  --color-bad: #bb3434;
+  --color-bad-soft: #fbeaea;
+  --color-warn: #8a5a00;
+  --color-warn-soft: #fdf3d9;
+
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  /* Đoạn văn Part 6/7: font có chân cho giống đề in. */
+  --font-reading: Charter, "Bitstream Charter", Georgia, "Noto Serif", serif;
+}
+
+@layer base {
+  button:not(:disabled) { cursor: pointer; }
+
+  /* Dùng bàn phím (Tab) thì luôn thấy đang đứng ở đâu. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  input[type="range"] { accent-color: var(--color-brand); }
+}
+
+/* Thẻ từ vựng lật hai mặt: hai mặt chồng lên nhau, mặt sau xoay sẵn 180 độ. */
+.flip { perspective: 1200px; }
+.flip-inner {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 0.35s ease;
+}
+.flip-inner > * { grid-area: 1 / 1; backface-visibility: hidden; }
+.flip-back, .flip-inner.is-flipped { transform: rotateY(180deg); }
+
+/* Người dùng bật "giảm chuyển động" trong máy thì tắt hết hiệu ứng. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
