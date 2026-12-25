@@ -1,0 +1,20 @@
+{
+  // tsconfig riêng cho server (chạy bằng Bun), tách khỏi tsconfig gốc của frontend:
+  //   - không có thư viện DOM: server không có window/document, dùng nhầm là báo lỗi ngay;
+  //   - strict: bắt lỗi null/undefined, quan trọng với code xử lý dữ liệu người dùng gửi lên;
+  //   - kiểu của Bun lấy từ bun-env.d.ts (viết tay, không cài @types/bun).
+  // Kiểm tra: npm run lint (chạy cả tsconfig gốc lẫn file này).
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022"],
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "moduleDetection": "force"
+  },
+  "include": ["**/*.ts"]
+}

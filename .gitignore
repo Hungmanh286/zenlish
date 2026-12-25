@@ -6,3 +6,26 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# LC extraction intermediates (regenerate with tools/lc-extract/README.md)
+tools/lc-extract/work/
+__pycache__/
+
+# SQLite DB: sinh ra từ dữ liệu nguồn bằng `python3 tools/db/build.py`
+db/*.db
+db/*.db-wal
+db/*.db-shm
+
+# Tài liệu tải từ Google Drive (~2,5 GB, không đưa lên git)
+data-src/
+
+# File dẫn xuất (audio ghép/cắt lại bằng ffmpeg), build.py dựng lại được
+data-build/
+
+# Nội dung giáo trình có bản quyền và danh sách link Drive: repo công khai nên chỉ giữ trên máy
+*.pdf
+*.pgm
+src/data/lcBook.json
+src/data/lcGuide.ts
+tools/db/data/
+docs/drive-inventory.md
