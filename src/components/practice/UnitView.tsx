@@ -16,19 +16,34 @@ import { QuestionView } from './QuestionView';
 import { Transcript } from './Transcript';
 import type { Unit } from './units';
 
+/** Đầu khung câu hỏi có nằm trong vùng nhìn thấy không (trừ thanh trên và thanh dưới). */
+function isInView(questionId: string): boolean {
+  const top = document.getElementById(`q-${questionId}`)?.getBoundingClientRect().top;
+  return top !== undefined && top > 0 && top < window.innerHeight - 200;
+}
+
 interface Props {
   unit: Unit;
   answers: Record<string, Choice>;
   onChoose: (questionId: string, choice: Choice) => void;
-  revealed: boolean;
+  /** Câu này đã được hiện đáp án chưa (thi thử: sau khi nộp; luyện tập: sau khi chọn). */
+  isRevealed: (questionId: string) => boolean;
+  /** Đang ở chế độ Luyện tập và chưa nộp: chọn xong thì đứng yên để đọc lời giải. */
+  instant: boolean;
   hasSetAudio: boolean;
 }
 
-export function UnitView({ unit, answers, onChoose, revealed, hasSetAudio }: Props) {
+export function UnitView({ unit, answers, onChoose, isRevealed, instant, hasSetAudio }: Props) {
   const { group, questions } = unit;
+  // Phần chung (lời thoại, bản dịch) chứa đáp án của cả nhóm: đợi hiện hết mọi câu.
+  // Câu chưa có đáp án thì chỉ cần đã trả lời.
+  const revealed = questions.every((q) => isRevealed(q.id) || (instant && q.correct === null && answers[q.id]));
   // Câu đang làm trong nhóm: mặc định câu đầu tiên. SetPlayer tạo UnitView mới
   // (key) cho mỗi trang, nên giá trị này tự về mặc định khi sang trang khác.
-  const [activeId, setActiveId] = useState(questions[0].id);
+  const [activeId, setActiveId] = useState(
+    // Luyện tập: câu đã trả lời thì khoá, nên bắt đầu từ câu còn trống.
+    () => ((instant && questions.find((q) => !answers[q.id])) || questions[0]).id,
+  );
   const [showTranslation, setShowTranslation] = useState(false);
 
   const activeLabel = questions.find((q) => q.id === activeId)?.display_label;
@@ -40,17 +55,27 @@ export function UnitView({ unit, answers, onChoose, revealed, hasSetAudio }: Pro
   // không ghi đè lên câu vừa trả lời.
   const choose = (i: number, choice: Choice) => {
     onChoose(questions[i].id, choice);
-    setActiveId((questions[i + 1] ?? questions[i]).id);
+    // Thi thử: câu kế. Luyện tập: câu còn trống kế tiếp, hết thì vòng lại các câu trên.
+    const following = instant
+      ? [...questions.slice(i + 1), ...questions.slice(0, i)].find((q) => !answers[q.id])
+      : questions[i + 1];
+    setActiveId((following ?? questions[i]).id);
   };
 
   // Phím A–D: chọn đáp án cho câu đang làm rồi cuộn tới câu kế.
   useShortcuts((e) => {
-    if (revealed) return;
+    if (isRevealed(activeId)) return;
     const i = questions.findIndex((q) => q.id === activeId);
     const option = questions[i].options.find((o) => o.label === e.key.toUpperCase());
     if (!option) return;
+    // Luyện tập không tự cuộn, nên câu kế có thể còn ngoài màn hình: phím đầu tiên
+    // chỉ đưa câu đó vào tầm nhìn, tránh trả lời câu chưa đọc.
+    if (instant && !isInView(activeId)) {
+      scrollToQuestion(activeId);
+      return;
+    }
     choose(i, option.label);
-    if (questions[i + 1]) scrollToQuestion(questions[i + 1].id);
+    if (!instant && questions[i + 1]) scrollToQuestion(questions[i + 1].id);
   });
 
   // Bấm vào chỗ trống ___131___ trong đoạn văn -> chọn câu 131 và cuộn tới nó.
@@ -69,7 +94,7 @@ export function UnitView({ unit, answers, onChoose, revealed, hasSetAudio }: Pro
           q={q}
           chosen={answers[q.id]}
           onChoose={(c) => choose(i, c)}
-          revealed={revealed}
+          revealed={isRevealed(q.id)}
           hasSetAudio={hasSetAudio}
           active={questions.length > 1 && q.id === activeId}
           onActivate={() => setActiveId(q.id)}

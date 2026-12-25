@@ -67,6 +67,8 @@ Không có agent nào đang chạy. Phần GĐ3 do agent làm (dừng giữa ch�
 ## Giao diện mới (2026-12-24)
 - Màu và font khai báo một chỗ: `@theme` trong `src/index.css`. Đỏ/xanh lá (`bad`/`ok`) chỉ dùng cho sai/đúng; Listening `lc`, Reading `rc`.
 - Trang chủ gợi ý bài kế tiếp (`src/lib/study.ts`): bài làm dở trước, rồi bộ chưa làm đầu tiên sau bộ vừa làm.
-- Làm bài: ẩn sidebar, phím A–D và ← →, hộp xác nhận khi còn câu trống, màn kết quả riêng, xem riêng câu chưa đúng, video chữa bài hiện sau khi nộp.
+- Sidebar: màn hình rộng thì đứng yên, chỉ đóng/mở bằng nút ☰ (nhớ trong localStorage); điện thoại là menu trượt, chuyển trang thì tự đóng.
+- Hai chế độ làm bài: Thi thử (nộp xong mới thấy đáp án) và Luyện tập (thấy ngay từng câu, đã chọn thì khoá). Điểm cả hai lưu chung, chưa phân biệt trong DB.
+- Làm bài: phím A–D và ← →, hộp xác nhận khi còn câu trống, màn kết quả riêng, xem riêng câu chưa đúng, video chữa bài hiện sau khi nộp.
 - Bản nháp gắn với người đăng nhập (`claimDrafts` trong `practice/draft.ts`).
 - Đã sửa các mục "còn nhẹ" cũ: trang chủ có "Thử lại"; ôn từ vựng có "Học lượt nữa".

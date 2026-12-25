@@ -7,6 +7,8 @@
  *      (bản nháp, xem draft.ts) để không mất khi phiên hết hạn hay lỡ bấm sang trang khác.
  *   3. "Nộp bài" -> gửi tất cả lên server (api.submitAttempt), server chấm và lưu.
  *   4. Hiện màn kết quả; từ đó xem lại câu sai hoặc mọi câu, kèm đáp án, lời giải, video, bản dịch.
+ * Hai chế độ (xem Mode trong draft.ts): Thi thử như trên; Luyện tập thì bước 2 hiện đáp án
+ * từng câu ngay khi chọn. Cả hai đều nộp lên server để lưu điểm.
  * Phím tắt: A–D chọn đáp án (UnitView), ← → chuyển trang.
  *   "Làm lại" xoá câu trả lời và bắt đầu lần làm mới.
  */
@@ -22,10 +24,15 @@ import { AudioPlayer } from './AudioPlayer';
 import { ResultSummary } from './ResultSummary';
 import { UnitView } from './UnitView';
 import { buildUnits } from './units';
-import { clearDraft, loadDraft, saveDraft } from './draft';
+import { type Mode, clearDraft, loadDraft, loadMode, saveDraft, saveMode } from './draft';
 
 /** Giống MAX_TIME_MS trong server/progress.ts. */
 const MAX_TIME_MS = 3 * 3600 * 1000;
+
+const MODE_INFO: Record<Mode, { label: string; hint: string }> = {
+  exam: { label: 'Thi thử', hint: 'Nộp bài xong mới xem được đáp án.' },
+  practice: { label: 'Luyện tập', hint: 'Chọn câu nào xem ngay đáp án và lời giải câu đó.' },
+};
 
 interface Props {
   id: string;
@@ -51,6 +58,7 @@ function Player({ detail, onSubmitted, navigate }: { detail: SetDetail } & Omit<
   const [unitIndex, setUnitIndex] = useState(0);
   // Bản nháp đọc 1 lần lúc mở bộ đề (hàm trong useState chỉ chạy lần đầu).
   const [draft] = useState(() => loadDraft(set.id));
+  const [mode, setMode] = useState<Mode>(() => (draft ? draft.mode ?? 'exam' : loadMode()));
   const [answers, setAnswers] = useState<Record<string, Choice>>(draft?.answers ?? {});
   /** Thời gian (ms) từ lúc mở trang tới lần chọn đáp án cuối cùng của mỗi câu. */
   const [times, setTimes] = useState<Record<string, number>>(draft?.times ?? {});
@@ -62,6 +70,9 @@ function Player({ detail, onSubmitted, navigate }: { detail: SetDetail } & Omit<
   const [review, setReview] = useState<'result' | 'wrong' | 'all'>('result');
   const [showMap, setShowMap] = useState(false);
   const confirmRef = useRef<HTMLDialogElement>(null);
+  /** Lần làm thứ mấy: đổi số này thì UnitView được tạo lại từ đầu (câu đang làm, video đang mở). */
+  const [attempt, setAttempt] = useState(0);
+  const switchRef = useRef<HTMLDialogElement>(null);
 
   // Lúc trang hiện tại được mở. Dùng useRef vì đổi giá trị này không cần vẽ lại màn hình.
   const shownAt = useRef(Date.now());
@@ -79,8 +90,8 @@ function Player({ detail, onSubmitted, navigate }: { detail: SetDetail } & Omit<
 
   // Mỗi lần chọn đáp án thì lưu lại bản nháp (chưa nộp mới cần lưu).
   useEffect(() => {
-    if (!result && Object.keys(answers).length > 0) saveDraft(set.id, { answers, times, startedAt });
-  }, [set.id, answers, times, startedAt, result]);
+    if (!result && Object.keys(answers).length > 0) saveDraft(set.id, { mode, answers, times, startedAt });
+  }, [set.id, mode, answers, times, startedAt, result]);
 
   const resultById = useMemo(() => new Map(result?.answers.map((a) => [a.question_id, a]) ?? []), [result]);
 
@@ -91,7 +102,17 @@ function Player({ detail, onSubmitted, navigate }: { detail: SetDetail } & Omit<
   const answeredCount = questions.filter((q) => answers[q.id]).length;
   const unit = units[unitIndex];
 
+  const correctOf = useMemo(() => new Map(questions.map((q) => [q.id, q.correct])), [questions]);
+
+  /** Luyện tập và chưa nộp: hiện đáp án từng câu ngay khi chọn. */
+  const instant = mode === 'practice' && !result;
+  // Câu chưa có đáp án thì không có gì để hiện, nên không khoá: chọn nhầm vẫn sửa được.
+  const isRevealed = (questionId: string) =>
+    result !== null || (instant && answers[questionId] !== undefined && correctOf.get(questionId) !== null);
+  const correctSoFar = questions.filter((q) => q.correct !== null && answers[q.id] === q.correct).length;
+
   const choose = (questionId: string, choice: Choice) => {
+    if (isRevealed(questionId)) return; // đã thấy đáp án thì không đổi được
     if (result || submitting) return; // đã nộp / đang gửi thì không đổi được (kẻo lệch với điểm server chấm)
     setAnswers((prev) => ({ ...prev, [questionId]: choice }));
     // Server từ chối time_ms > 3 giờ (coi là số sai), nên chặn trên ở đây:
@@ -137,6 +158,8 @@ function Player({ detail, onSubmitted, navigate }: { detail: SetDetail } & Omit<
   };
 
   const retry = () => {
+    setAttempt((n) => n + 1);
+    setSubmitError('');
     setAnswers({});
     setTimes({});
     setResult(null);
@@ -145,6 +168,19 @@ function Player({ detail, onSubmitted, navigate }: { detail: SetDetail } & Omit<
     shownAt.current = Date.now(); // đang ở trang 1 thì effect theo unitIndex không chạy lại
     clearDraft(set.id);
   };
+
+  const applyMode = (next: Mode) => {
+    setMode(next);
+    saveMode(next);
+  };
+
+  /** Đang làm dở mà đổi chế độ thì phải làm lại từ đầu, để điểm không lẫn hai cách làm. */
+  const requestMode = (next: Mode) => {
+    if (next === mode) return;
+    if (answeredCount > 0) switchRef.current?.showModal();
+    else applyMode(next);
+  };
+  const otherMode: Mode = mode === 'exam' ? 'practice' : 'exam';
 
   const isWrong = (questionId: string) => resultById.get(questionId)?.is_correct === false;
   const wrongCount = questions.filter((q) => isWrong(q.id)).length;
@@ -170,13 +206,15 @@ function Player({ detail, onSubmitted, navigate }: { detail: SetDetail } & Omit<
 
   /** Màu ô số câu trong danh sách câu. */
   const mapClass = (questionId: string) => {
-    if (!result) return answers[questionId] ? 'bg-brand text-white' : 'bg-paper text-ink-2 hover:bg-brand-soft';
-    const ok = resultById.get(questionId)?.is_correct;
+    if (!result && !answers[questionId]) return 'bg-paper text-ink-2 hover:bg-brand-soft';
+    if (!isRevealed(questionId)) return 'bg-brand text-white'; // đã trả lời, chưa biết đúng sai
+    const ok = result ? resultById.get(questionId)?.is_correct : answers[questionId] === correctOf.get(questionId);
     if (ok === true) return 'bg-ok-soft text-ok';
     if (ok === false) return 'bg-bad text-white';
     return 'bg-paper text-ink-3'; // chưa có đáp án
   };
 
+  const submitLabel = instant ? 'Hoàn thành' : 'Nộp bài';
   const backToLesson = set.lesson_id ? () => navigate({ page: 'lesson', id: set.lesson_id! }) : undefined;
   const firstLabel = unit.questions[0].display_label;
   const lastLabel = unit.questions[unit.questions.length - 1].display_label;
@@ -208,14 +246,33 @@ function Player({ detail, onSubmitted, navigate }: { detail: SetDetail } & Omit<
             )
           ) : (
             <Button onClick={requestSubmit} disabled={submitting}>
-              {submitting && <Loader2 className="w-4 h-4 animate-spin" />} Nộp bài
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" />} {submitLabel}
             </Button>
           )}
         </div>
         {!result && (
           <div className="max-w-6xl mx-auto px-3 sm:px-6 pb-3 flex items-center gap-3">
+            <div role="group" aria-label="Chế độ làm bài" className="shrink-0 flex p-1 rounded-lg bg-line/60">
+              {(['exam', 'practice'] as const).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => requestMode(m)}
+                  disabled={submitting}
+                  aria-pressed={m === mode}
+                  title={MODE_INFO[m].hint}
+                  className={`h-9 px-3 rounded-md text-sm font-semibold ${
+                    m === mode ? 'bg-surface text-brand shadow-sm' : 'text-ink-2 hover:text-ink'
+                  }`}
+                >
+                  {MODE_INFO[m].label}
+                </button>
+              ))}
+            </div>
             <Meter value={percent(answeredCount, questions.length)} label="Số câu đã trả lời" />
             <span className="shrink-0 text-sm tabular-nums text-ink-2">{answeredCount}/{questions.length}</span>
+            {instant && answeredCount > 0 && (
+              <span className="hidden sm:inline shrink-0 text-sm font-semibold tabular-nums text-ok">Đúng {correctSoFar}</span>
+            )}
           </div>
         )}
       </div>
@@ -247,11 +304,12 @@ function Player({ detail, onSubmitted, navigate }: { detail: SetDetail } & Omit<
         ) : (
           // key: mỗi trang là một UnitView mới (câu đang chọn, bật/tắt bản dịch về mặc định).
           <UnitView
-            key={unit.key}
+            key={`${attempt}-${unit.key}`}
             unit={unit}
             answers={answers}
             onChoose={choose}
-            revealed={result !== null}
+            isRevealed={isRevealed}
+            instant={instant}
             hasSetAudio={hasSetAudio}
           />
         )}
@@ -313,11 +371,31 @@ function Player({ detail, onSubmitted, navigate }: { detail: SetDetail } & Omit<
             ) : result ? (
               <Button onClick={() => setReview('result')}>Xong</Button>
             ) : (
-              <Button onClick={requestSubmit} disabled={submitting}>Nộp bài</Button>
+              <Button onClick={requestSubmit} disabled={submitting}>{submitLabel}</Button>
             )}
           </div>
         </div>
       )}
+
+      <dialog ref={switchRef} className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl bg-surface text-ink p-6 backdrop:bg-ink/50">
+        <h2 className="text-lg font-bold">Chuyển sang {MODE_INFO[otherMode].label}?</h2>
+        <p className="mt-2 text-ink-2">
+          {MODE_INFO[otherMode].hint} Bạn sẽ làm lại từ đầu, {answeredCount} câu đã trả lời sẽ bị xoá.
+        </p>
+        <div className="mt-6 flex flex-row-reverse gap-2">
+          <Button onClick={() => switchRef.current?.close()}>Làm tiếp</Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              switchRef.current?.close();
+              applyMode(otherMode);
+              retry();
+            }}
+          >
+            Xoá và chuyển
+          </Button>
+        </div>
+      </dialog>
 
       {/* <dialog> có sẵn của trình duyệt: tự giữ focus bên trong và đóng bằng phím Esc. */}
       <dialog ref={confirmRef} className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl bg-surface text-ink p-6 backdrop:bg-ink/50">
