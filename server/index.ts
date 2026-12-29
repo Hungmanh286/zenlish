@@ -94,12 +94,23 @@ async function route(req: Request, url: URL, ip: string): Promise<Response> {
   return pathExists ? errorJson(405, 'Phương thức không được hỗ trợ.') : errorJson(404, 'Không tìm thấy.');
 }
 
+/**
+ * IP của người dùng (để giới hạn đăng nhập sai, xem auth.ts).
+ * Sau reverse proxy thì kết nối nào cũng tới từ IP của proxy, nên lấy IP thật ở header
+ * X-Real-IP do proxy ghi. Chỉ tin header khi TRUST_PROXY=1: nếu ai cũng gọi thẳng được
+ * server này thì họ tự đặt header để né giới hạn.
+ */
+function clientIp(req: Request, server: Bun.Server): string {
+  const forwarded = process.env.TRUST_PROXY === '1' ? req.headers.get('x-real-ip') : null;
+  return forwarded || server.requestIP(req)?.address || 'unknown';
+}
+
 async function handle(req: Request, server: Bun.Server): Promise<Response> {
   const started = performance.now();
   const url = new URL(req.url);
   let res: Response;
   try {
-    res = await route(req, url, server.requestIP(req)?.address ?? 'unknown');
+    res = await route(req, url, clientIp(req, server));
   } catch (err) {
     if (err instanceof HttpError) {
       res = errorJson(err.status, err.message);

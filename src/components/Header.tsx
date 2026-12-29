@@ -8,8 +8,6 @@ interface Props {
   onLogout: () => void;
   onToggleMenu: () => void;
   onHome: () => void;
-  /** Đang làm bài: sidebar ẩn cả trên màn hình rộng nên nút menu luôn hiện. */
-  alwaysShowMenu: boolean;
 }
 
 /** Logo chữ, dùng ở đây và màn đăng nhập. */
@@ -21,14 +19,15 @@ export function Logo() {
   );
 }
 
-export function Header({ user, onLogout, onToggleMenu, onHome, alwaysShowMenu }: Props) {
+export function Header({ user, onLogout, onToggleMenu, onHome }: Props) {
   return (
     <header className="h-14 bg-surface border-b border-line flex items-center justify-between px-2 sm:px-4 shrink-0 z-20">
       <div className="flex items-center gap-1">
         <button
           onClick={onToggleMenu}
-          className={`w-11 h-11 grid place-items-center rounded-lg text-ink-2 hover:bg-brand-soft ${alwaysShowMenu ? '' : 'md:hidden'}`}
-          aria-label="Mở menu"
+          className="w-11 h-11 grid place-items-center rounded-lg text-ink-2 hover:bg-brand-soft"
+          aria-label="Đóng/mở menu"
+          title="Đóng/mở menu"
         >
           <Menu className="w-5 h-5" />
         </button>

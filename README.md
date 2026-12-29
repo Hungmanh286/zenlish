@@ -28,6 +28,7 @@ src/        Frontend
 server/     Bun API: auth, content, progress, media
 db/         SQLite schema
 tools/db/   Importers that build the database from the course files
+docker/     Nginx config for the Docker setup
 docs/       Progress notes and decision records (Vietnamese)
 ```
 
@@ -46,6 +47,33 @@ bun run dev                                     # app on http://localhost:3000
 ```
 
 Type-check with `bun run lint`; build with `bun run build`.
+
+## Run with Docker
+
+Images contain code only. `db/`, `data-src/` and `data-build/` must exist next to `docker-compose.yml`; they are mounted at run time. Build the database on the host first (see above).
+
+```bash
+docker compose up -d --build     # http://localhost:8090
+docker compose logs -f api       # server log
+docker compose down              # stop; data stays in db/
+
+# Create an account, or reset a password
+docker compose exec api bun server/scripts/create-user.ts <username> "<Full name>"
+docker compose exec api bun server/scripts/create-user.ts <username> --reset
+
+# Back up the database while running (do not just copy the .db file: recent writes live in .db-wal)
+docker compose exec api bun -e "new (require('bun:sqlite').Database)('db/zenlish.db').exec(\"VACUUM INTO 'db/backup-$(date +%F).db'\")"
+```
+
+Requires Docker Engine 25 or newer. Stop the server before rebuilding course data, so the two never write to the database at the same time:
+
+```bash
+docker compose stop api && python3 tools/db/build.py && docker compose start api
+```
+
+Optional settings in `.env`: `WEB_PORT` (default 8090), `WEB_BIND` (default `127.0.0.1`; use `0.0.0.0` to allow other machines), `APP_USER` (default `1000:1000`; owner of `db/`).
+
+There is no HTTPS yet. Put a TLS proxy in front before exposing the app to the internet.
 
 ## License
 

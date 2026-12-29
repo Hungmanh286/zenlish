@@ -1,0 +1,49 @@
+# Chạy:  docker compose up -d --build     rồi mở http://localhost:8090
+# Tắt:   docker compose down              (DB nằm ngoài container nên không mất)
+
+name: zenlish
+
+services:
+  api:
+    build:
+      context: .
+      target: api
+    # File trong db/ phải ghi được: chạy bằng đúng user sở hữu thư mục đó trên máy.
+    # Khác 1000:1000 thì đặt APP_USER trong .env (xem số bằng lệnh `id`).
+    user: "${APP_USER:-1000:1000}"
+    environment:
+      # Nginx đứng trước nên tin header X-Real-IP. Chỉ bật khi cổng 3001 không mở ra ngoài.
+      TRUST_PROXY: "1"
+      # Khi đã có HTTPS thì bật dòng dưới: cookie chỉ gửi qua HTTPS.
+      # Đang chạy http mà bật thì có thể không đăng nhập được.
+      # NODE_ENV: production
+    volumes:
+      # create_host_path: false = thiếu thư mục thì báo lỗi, không tự tạo thư mục rỗng.
+      - { type: bind, source: ./db, target: /app/db, bind: { create_host_path: false } }
+      - { type: bind, source: ./data-src, target: /app/data-src, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: ./data-build, target: /app/data-build, read_only: true, bind: { create_host_path: false } }
+    # Chuyển tín hiệu tắt tới Bun, để `down` không phải chờ 10 giây.
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    healthcheck:
+      # Chưa đăng nhập thì /api/me trả 401: server còn sống và trả lời đúng.
+      test: ["CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:3001/api/me'); process.exit(r.status === 401 ? 0 : 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+      start_interval: 1s
+
+  web:
+    build:
+      context: .
+      target: web
+    ports:
+      # Chỉ mở trên máy này. Muốn máy khác trong mạng vào được: đặt WEB_BIND=0.0.0.0 trong .env.
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8090}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped

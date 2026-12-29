@@ -7,7 +7,35 @@
  */
 import type { Choice } from '../../lib/api';
 
+/**
+ * Chế độ làm bài:
+ *   exam     = Thi thử: nộp bài xong mới thấy đáp án.
+ *   practice = Luyện tập: chọn câu nào thấy đáp án câu đó ngay, và không đổi được nữa.
+ */
+export type Mode = 'exam' | 'practice';
+
+const MODE_KEY = 'zenlish:mode';
+
+/** Chế độ dùng lần trước (nhớ cả khi đóng trình duyệt). */
+export function loadMode(): Mode {
+  try {
+    return localStorage.getItem(MODE_KEY) === 'practice' ? 'practice' : 'exam';
+  } catch {
+    return 'exam';
+  }
+}
+
+export function saveMode(mode: Mode): void {
+  try {
+    localStorage.setItem(MODE_KEY, mode);
+  } catch {
+    // không lưu được thì chỉ mất phần ghi nhớ
+  }
+}
+
 export interface Draft {
+  /** Bản nháp lưu từ trước khi có chế độ Luyện tập thì không có trường này (= exam). */
+  mode?: Mode;
   answers: Record<string, Choice>;
   times: Record<string, number>;
   startedAt: string;

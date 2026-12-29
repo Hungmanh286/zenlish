@@ -22,6 +22,24 @@ interface Props {
   onLogout: () => void;
 }
 
+const SIDEBAR_KEY = 'zenlish:sidebar';
+
+function readSidebarOpen(): boolean {
+  try {
+    return localStorage.getItem(SIDEBAR_KEY) !== 'closed'; // chưa chọn gì thì mở
+  } catch {
+    return true; // trình duyệt chặn storage
+  }
+}
+
+function saveSidebarOpen(open: boolean): void {
+  try {
+    localStorage.setItem(SIDEBAR_KEY, open ? 'open' : 'closed');
+  } catch {
+    // không lưu được thì chỉ mất phần ghi nhớ
+  }
+}
+
 export function Shell({ user, onLogout }: Props) {
   const [route, navigate] = useHashRoute();
   // Danh sách lesson + bộ đề: tải một lần, dùng cho Sidebar và trang chủ.
@@ -30,9 +48,10 @@ export function Shell({ user, onLogout }: Props) {
   // Nộp bài xong thì tải lại (progress.reload).
   const progress = useApi(() => api.progress(), []);
   const done = useMemo(() => doneMap(progress.data), [progress.data]);
-  // Đang làm bài thì ẩn sidebar cả trên màn hình rộng, cho đỡ phân tâm.
-  const focusMode = route.page === 'set';
-  // Menu trượt trên màn hình nhỏ (trên màn hình rộng sidebar luôn hiện).
+  // Màn hình rộng: sidebar đứng cạnh nội dung, chỉ đóng/mở khi người dùng bấm nút menu.
+  // Nhớ lựa chọn trong localStorage để lần sau mở web vẫn như cũ.
+  const [sidebarOpen, setSidebarOpen] = useState(readSidebarOpen);
+  // Màn hình nhỏ: sidebar là menu trượt che lên nội dung, nên chuyển trang thì tự đóng.
   const [menuOpen, setMenuOpen] = useState(false);
 
   // Chuyển trang thì đóng menu (điện thoại) và cuộn nội dung lên đầu.
@@ -40,6 +59,16 @@ export function Shell({ user, onLogout }: Props) {
     setMenuOpen(false);
     document.getElementById('main-scroll')?.scrollTo(0, 0);
   }, [route]);
+
+  const toggleMenu = () => {
+    // 768px = mốc `md` của Tailwind, khớp với các class md: bên dưới.
+    if (window.matchMedia('(min-width: 768px)').matches) {
+      saveSidebarOpen(!sidebarOpen);
+      setSidebarOpen(!sidebarOpen);
+    } else {
+      setMenuOpen((o) => !o);
+    }
+  };
 
   let content: React.ReactNode;
   switch (route.page) {
@@ -80,19 +109,18 @@ export function Shell({ user, onLogout }: Props) {
       <Header
         user={user}
         onLogout={onLogout}
-        onToggleMenu={() => setMenuOpen((o) => !o)}
-        alwaysShowMenu={focusMode}
+        onToggleMenu={toggleMenu}
         onHome={() => navigate({ page: 'home' })}
       />
 
       <div className="flex-1 flex overflow-hidden relative">
         {/* Nền tối phía sau menu khi mở trên điện thoại; bấm vào để đóng. */}
         {menuOpen && (
-          <div className={`fixed inset-0 top-14 bg-ink/40 z-30 ${focusMode ? '' : 'md:hidden'}`} onClick={() => setMenuOpen(false)} />
+          <div className="fixed inset-0 top-14 bg-ink/40 z-30 md:hidden" onClick={() => setMenuOpen(false)} />
         )}
         <aside
           className={`w-72 border-r border-line bg-surface overflow-y-auto shrink-0 z-40
-            fixed top-14 bottom-0 left-0 transition-transform ${focusMode ? '' : 'md:static md:translate-x-0 md:visible'}
+            fixed top-14 bottom-0 left-0 transition-transform ${sidebarOpen ? 'md:static md:translate-x-0 md:visible' : 'md:hidden'}
             ${menuOpen ? 'translate-x-0' : '-translate-x-full invisible'}`}
         >
           <Sidebar

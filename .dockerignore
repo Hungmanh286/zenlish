@@ -1,0 +1,14 @@
+# Chặn hết, chỉ mở đúng những gì cần để build. Thêm file mới vào repo thì mặc định
+# KHÔNG lọt vào image: DB (có hash mật khẩu), PDF, data-src/, .env...
+*
+!package.json
+!bun.lock
+!index.html
+!tsconfig.json
+!vite.config.ts
+!src
+!server
+!docker
+
+# Nội dung giáo trình nằm trong src/ nhưng app không dùng
+src/data
