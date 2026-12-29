@@ -86,13 +86,19 @@ def main() -> None:
 
 
 def refuse_if_has_learners() -> None:
-    """--fresh xoá cả file DB, nên không cho chạy khi đã có dữ liệu người học."""
+    """--fresh xoá cả file DB, nên không cho chạy khi có dữ liệu không build lại được."""
     con = sqlite3.connect(DB_PATH)
     try:
         (n,) = con.execute('SELECT COUNT(*) FROM users').fetchone()
     except sqlite3.OperationalError:        # DB cũ chưa có bảng users
         n = 0
+    try:
+        (docs,) = con.execute('SELECT COUNT(*) FROM raw_documents').fetchone()
+    except sqlite3.OperationalError:        # DB cũ chưa có bảng raw_documents
+        docs = 0
     con.close()
+    if docs:
+        sys.exit(f'Không xoá: DB đang có {docs} tài liệu thô. Hãy sao lưu và xoá tay nếu thật sự muốn.')
     if n:
         sys.exit(f'Không xoá: DB đang có {n} người học. Hãy sao lưu và xoá tay nếu thật sự muốn.')
 

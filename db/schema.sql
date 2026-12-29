@@ -228,3 +228,30 @@ CREATE TABLE IF NOT EXISTS vocab_reviews (
   due_at   TEXT NOT NULL,
   PRIMARY KEY (user_id, entry_id)
 ) STRICT;
+
+------------------------------------------------------------------------
+-- 7. Tài liệu thô (nạp qua API quản trị, xem docs/decisions/0004-tai-lieu-tho.md)
+--    Bản gốc của mọi thứ được thu thập, giữ nguyên không sửa. Bước AI trích xuất
+--    (chưa làm) đọc từ đây, nên đổi prompt thì chạy lại được mà không phải nạp lại.
+------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS raw_documents (
+  id           INTEGER PRIMARY KEY,
+  source_kind  TEXT NOT NULL CHECK (source_kind IN ('paste', 'upload')),
+  source_label TEXT,                      -- ghi chú do người nhập đặt, vd 'Đề luyện số 3'
+  filename     TEXT,
+  mime_type    TEXT NOT NULL,             -- vd 'text/plain', 'application/pdf'
+  content      BLOB NOT NULL,             -- nguyên văn (text lưu dạng UTF-8)
+  byte_size    INTEGER NOT NULL,
+  content_hash TEXT NOT NULL UNIQUE,      -- SHA-256 của content, chống nạp trùng
+  -- new: chờ xử lý; processing: đang xử lý; processed: xong; failed: lỗi (xem cột error)
+  status       TEXT NOT NULL DEFAULT 'new'
+               CHECK (status IN ('new', 'processing', 'processed', 'failed')),
+  error        TEXT,
+  attempts     INTEGER NOT NULL DEFAULT 0, -- số lần đã được lấy ra xử lý
+  created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  -- Lần đổi trạng thái gần nhất: 'processing' mà quá cũ nghĩa là worker đã chết giữa chừng.
+  updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
+) STRICT;
+
+CREATE INDEX IF NOT EXISTS idx_raw_documents_status ON raw_documents(status, id);

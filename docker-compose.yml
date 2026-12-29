@@ -14,6 +14,8 @@ services:
     environment:
       # Nginx đứng trước nên tin header X-Real-IP. Chỉ bật khi cổng 3001 không mở ra ngoài.
       TRUST_PROXY: "1"
+      # Để trống (mặc định) thì API quản trị /api/admin bị tắt. Đặt trong .env.
+      ADMIN_TOKEN: "${ADMIN_TOKEN:-}"
       # Khi đã có HTTPS thì bật dòng dưới: cookie chỉ gửi qua HTTPS.
       # Đang chạy http mà bật thì có thể không đăng nhập được.
       # NODE_ENV: production

@@ -25,7 +25,7 @@ React · TypeScript · Vite · Tailwind CSS · Bun · SQLite · Python (data imp
 
 ```
 src/        Frontend
-server/     Bun API: auth, content, progress, media
+server/     Bun API: auth, content, progress, media, admin
 db/         SQLite schema
 tools/db/   Importers that build the database from the course files
 docker/     Nginx config for the Docker setup
@@ -74,6 +74,21 @@ docker compose stop api && python3 tools/db/build.py && docker compose start api
 Optional settings in `.env`: `WEB_PORT` (default 8090), `WEB_BIND` (default `127.0.0.1`; use `0.0.0.0` to allow other machines), `APP_USER` (default `1000:1000`; owner of `db/`).
 
 There is no HTTPS yet. Put a TLS proxy in front before exposing the app to the internet.
+
+## Raw document intake
+
+Admin API for storing source material (pasted text, PDF, PNG, JPEG, WebP, up to 10 MB) ahead of a future AI extraction step. Set `ADMIN_TOKEN` in `.env` to enable it. Identical content is stored once.
+
+```bash
+# Replace :3001 with :8090 when running with Docker
+curl -H "X-Admin-Token: $ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"text":"...","label":"Practice test 3"}' http://localhost:3001/api/admin/raw-documents/text
+curl -H "X-Admin-Token: $ADMIN_TOKEN" -H "Content-Type: application/pdf" \
+  --data-binary @test.pdf "http://localhost:3001/api/admin/raw-documents/file?filename=test.pdf"
+curl -H "X-Admin-Token: $ADMIN_TOKEN" "http://localhost:3001/api/admin/raw-documents?status=new"
+```
+
+After updating an existing install, run `python3 tools/db/build.py` once to add the new table.
 
 ## License
 

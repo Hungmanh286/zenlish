@@ -34,6 +34,7 @@ function openDb(): Database {
   // Sinh thêm file .db-wal / .db-shm cạnh file DB (đã có trong .gitignore).
   db.exec('PRAGMA journal_mode = WAL');
   checkSchema(db);
+  checkRawDocuments(db);
   return db;
 }
 
@@ -52,6 +53,13 @@ function checkSchema(db: Database): void {
       `DB ${DB_PATH} dùng schema cũ (thiếu users.username/password_hash hoặc bảng sessions).\n` +
         'Bảng users đang trống thì build lại được: python3 tools/db/build.py --fresh',
     );
+  }
+}
+
+/** DB build trước khi có API quản trị thì thiếu bảng này; build.py (không --fresh) thêm được. */
+function checkRawDocuments(db: Database): void {
+  if (db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'raw_documents'").get() === null) {
+    fail(`DB ${DB_PATH} thiếu bảng raw_documents. Chạy: python3 tools/db/build.py`);
   }
 }
 

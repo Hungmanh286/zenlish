@@ -55,6 +55,33 @@ export function errorJson(status: number, message: string, headers: Record<strin
 const MAX_BODY_BYTES = 256 * 1024;   // bài nộp lớn nhất (~200 câu) chỉ vài chục KB
 
 /**
+ * Đọc body thô, dừng ngay khi vượt `maxBytes`.
+ *
+ * Đếm trong lúc đọc chứ không chỉ tin Content-Length (có thể thiếu): giới hạn chung
+ * của Bun (server/index.ts) phải rộng cho upload tài liệu, các route khác hẹp hơn nhiều.
+ */
+export async function readBytes(req: Request, maxBytes: number): Promise<Buffer> {
+  const tooLarge = () => new HttpError(413, 'Dữ liệu gửi lên quá lớn.');
+  if (Number(req.headers.get('content-length') ?? 0) > maxBytes) throw tooLarge();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  if (req.body) {
+    const reader = req.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel();
+        throw tooLarge();
+      }
+      chunks.push(value);
+    }
+  }
+  return Buffer.concat(chunks);
+}
+
+/**
  * Đọc body JSON, phải là một object.
  *
  * Bắt buộc Content-Type: application/json. Ngoài việc rõ ràng, điều này còn
@@ -62,16 +89,12 @@ const MAX_BODY_BYTES = 256 * 1024;   // bài nộp lớn nhất (~200 câu) ch�
  * từ trang lạ gửi JSON thì trình duyệt phải hỏi trước (CORS) và server này
  * không cho phép. Cookie SameSite=Lax là lớp bảo vệ thứ hai.
  */
-export async function readJson(req: Request): Promise<Record<string, unknown>> {
+export async function readJson(req: Request, maxBytes = MAX_BODY_BYTES): Promise<Record<string, unknown>> {
   const type = req.headers.get('content-type') ?? '';
   if (!type.toLowerCase().startsWith('application/json')) {
     throw new HttpError(415, 'Cần gửi JSON (Content-Type: application/json).');
   }
-  if (Number(req.headers.get('content-length') ?? 0) > MAX_BODY_BYTES) {
-    throw new HttpError(413, 'Dữ liệu gửi lên quá lớn.');
-  }
-  const text = await req.text();
-  if (text.length > MAX_BODY_BYTES) throw new HttpError(413, 'Dữ liệu gửi lên quá lớn.');
+  const text = new TextDecoder().decode(await readBytes(req, maxBytes));
   let data: unknown;
   try {
     data = JSON.parse(text);

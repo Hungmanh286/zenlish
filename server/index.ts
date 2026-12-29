@@ -7,10 +7,12 @@
  *   content.ts   lesson, bộ đề, câu hỏi, từ vựng (chỉ đọc)
  *   progress.ts  nộp bài, tiến độ, ôn từ vựng
  *   media.ts     phát file audio/ảnh/video
+ *   admin.ts     nạp và xem tài liệu thô (API quản trị, bảo vệ bằng X-Admin-Token)
  *
  * Khi dev, Vite (cổng 3000) chuyển /api và /media sang đây (xem vite.config.ts),
  * nên trình duyệt thấy mọi thứ cùng một địa chỉ và cookie hoạt động bình thường.
  */
+import * as admin from './admin';
 import * as auth from './auth';
 import * as content from './content';
 import { DB_PATH } from './db';
@@ -21,13 +23,14 @@ import * as progress from './progress';
 // ---------------------------------------------------------------------------
 // Bảng route. Mặc định mọi route cần đăng nhập (`auth: true`): nội dung khoá
 // học có bản quyền, chỉ học viên được xem. Chỉ đăng nhập/đăng xuất là mở.
+// Route `auth: 'admin'` không dùng phiên đăng nhập mà đòi header X-Admin-Token.
 //
 // Đường dẫn: ':id' là một đoạn bất kỳ (vd /api/sets/L3-EX), '*' ở cuối là
 // "phần còn lại" (vd /media/lc/a.jpg -> '*' = 'lc/a.jpg').
 // ---------------------------------------------------------------------------
 
 type Route =
-  | { method: string; path: string; auth: false; handler: (ctx: PublicCtx) => Response | Promise<Response> }
+  | { method: string; path: string; auth: false | 'admin'; handler: (ctx: PublicCtx) => Response | Promise<Response> }
   | { method: string; path: string; auth: true; handler: (ctx: AuthCtx) => Response | Promise<Response> };
 
 const routes: Route[] = [
@@ -47,6 +50,12 @@ const routes: Route[] = [
   { method: 'GET', path: '/api/progress', auth: true, handler: progress.getProgress },
 
   { method: 'GET', path: '/media/*', auth: true, handler: serveMedia },
+
+  { method: 'POST', path: '/api/admin/raw-documents/text', auth: 'admin', handler: admin.addText },
+  { method: 'POST', path: '/api/admin/raw-documents/file', auth: 'admin', handler: admin.addFile },
+  { method: 'GET', path: '/api/admin/raw-documents', auth: 'admin', handler: admin.list },
+  { method: 'GET', path: '/api/admin/raw-documents/:id', auth: 'admin', handler: admin.get },
+  { method: 'GET', path: '/api/admin/raw-documents/:id/content', auth: 'admin', handler: admin.download },
 ];
 
 /** Giải mã '%20' -> ' '... ; chuỗi mã hoá hỏng (vd '%E0') thì báo 400 thay vì lỗi 500. */
@@ -84,6 +93,10 @@ async function route(req: Request, url: URL, ip: string): Promise<Response> {
     if (r.method !== req.method) continue;
 
     const ctx: PublicCtx = { req, url, params, ip };
+    if (r.auth === 'admin') {
+      admin.requireAdmin(req);
+      return r.handler(ctx);
+    }
     if (!r.auth) return r.handler(ctx);
     // Kiểm tra đăng nhập ở MỘT chỗ này, không để từng route tự nhớ mà kiểm tra.
     const user = auth.currentUser(req);
@@ -128,7 +141,7 @@ async function handle(req: Request, server: Bun.Server): Promise<Response> {
 const port = Number(process.env.PORT ?? 3001);
 // Mặc định chỉ nghe trên máy này; Vite (hoặc reverse proxy khi lên mạng) chuyển request vào.
 const hostname = process.env.HOST ?? '127.0.0.1';
-// Giới hạn body 1 MB ở tầng Bun: request gửi body khổng lồ (kể cả không khai
-// Content-Length) bị chặn trước khi đọc vào RAM. readJson còn giới hạn chặt hơn.
-const server = Bun.serve({ port, hostname, fetch: handle, maxRequestBodySize: 1024 * 1024 });
+// Giới hạn chung ở tầng Bun, rộng vừa đủ cho upload tài liệu thô. Mỗi route còn
+// giới hạn chặt hơn khi đọc body (readJson, readBytes trong http.ts).
+const server = Bun.serve({ port, hostname, fetch: handle, maxRequestBodySize: admin.MAX_REQUEST_BYTES });
 console.log(`Zenlish API: http://${hostname}:${server.port}  (DB: ${DB_PATH})`);
